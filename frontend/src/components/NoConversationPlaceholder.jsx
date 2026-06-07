@@ -1,43 +1,55 @@
-import { MessageCircleIcon, ZapIcon, ShieldIcon } from "lucide-react";
-
-const FEATURES = [
-  { icon: "💬", text: "Real-time messaging" },
-  { icon: "🎤", text: "Voice notes" },
-  { icon: "📎", text: "File sharing" },
-  { icon: "👥", text: "Group chats" },
-];
+/**
+ * NoConversationPlaceholder — WhatsApp Web style empty state
+ */
+import { LockIcon, MessageCircleIcon } from "lucide-react";
+import { useAuthStore } from "../store/useAuthStore";
 
 export default function NoConversationPlaceholder() {
+  const { authUser } = useAuthStore();
+
   return (
-    <div className="flex flex-col items-center justify-center h-full text-center p-8 select-none">
-      {/* Animated logo */}
-      <div className="relative mb-8">
-        <div className="w-24 h-24 bg-gradient-to-br from-primary/20 to-primary/5 rounded-3xl flex items-center justify-center border border-primary/20">
-          <MessageCircleIcon className="w-12 h-12 text-primary" />
+    <div className="flex flex-col items-center justify-center h-full chat-wallpaper-default select-none">
+      {/* Center card */}
+      <div className="flex flex-col items-center gap-6 max-w-sm px-8 py-12 text-center">
+        {/* Big icon */}
+        <div className="relative">
+          <div className="w-28 h-28 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center border border-primary/15">
+            <MessageCircleIcon className="w-14 h-14 text-primary/60" strokeWidth={1.5} />
+          </div>
+          {/* Decorative dots */}
+          <div className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-primary/30 animate-pulse-gentle" />
+          <div className="absolute -bottom-1 -left-3 w-3 h-3 rounded-full bg-primary/20 animate-pulse-gentle" style={{ animationDelay: "0.5s" }} />
         </div>
-        <div className="absolute -top-1 -right-1 w-6 h-6 bg-success rounded-full border-2 border-base-100 flex items-center justify-center">
-          <ZapIcon className="w-3 h-3 text-white" />
+
+        <div>
+          <h2 className="text-2xl font-semibold text-base-content mb-2">
+            CatchUp for Web
+          </h2>
+          <p className="text-base-content/50 text-sm leading-relaxed">
+            Send and receive messages without keeping your phone online. Use CatchUp on up to 4 linked devices and 1 phone.
+          </p>
+        </div>
+
+        {/* WhatsApp-style tips */}
+        <div className="grid grid-cols-2 gap-2.5 w-full text-left">
+          {[
+            { emoji: "💬", text: "Tap a chat to open" },
+            { emoji: "📎", text: "Share files & docs" },
+            { emoji: "🎤", text: "Send voice notes" },
+            { emoji: "👥", text: "Create group chats" },
+          ].map(({ emoji, text }) => (
+            <div key={text} className="flex items-center gap-2 text-[12px] text-base-content/40">
+              <span>{emoji}</span>
+              <span>{text}</span>
+            </div>
+          ))}
         </div>
       </div>
 
-      <h2 className="text-2xl font-bold text-base-content mb-2">Start a conversation</h2>
-      <p className="text-base-content/50 text-sm max-w-sm leading-relaxed mb-8">
-        Select a chat from the sidebar, or find a contact to start messaging.
-      </p>
-
-      {/* Feature pills */}
-      <div className="flex flex-wrap gap-2 justify-center max-w-xs">
-        {FEATURES.map((f) => (
-          <span key={f.text} className="flex items-center gap-1.5 bg-base-200 border border-base-300/50 px-3 py-1.5 rounded-full text-xs text-base-content/60">
-            <span>{f.icon}</span>
-            {f.text}
-          </span>
-        ))}
-      </div>
-
-      <div className="mt-8 flex items-center gap-2 text-xs text-base-content/30">
-        <ShieldIcon className="w-3 h-3" />
-        <span>Your messages are private and secure</span>
+      {/* Bottom security badge */}
+      <div className="absolute bottom-6 flex items-center gap-1.5 text-[11px] text-base-content/30">
+        <LockIcon className="w-3 h-3" />
+        Your personal messages are end-to-end encrypted
       </div>
     </div>
   );

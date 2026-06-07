@@ -1,40 +1,39 @@
-import { MessageCircleIcon } from "lucide-react";
 import { useChatStore } from "../store/useChatStore";
 
-const QUICK_REPLIES = [
-  { emoji: "👋", text: "Hey there!" },
+const STARTERS = [
+  { emoji: "👋", text: "Say hello!" },
   { emoji: "😊", text: "How are you?" },
-  { emoji: "📅", text: "When are you free?" },
+  { emoji: "📅", text: "Let's catch up" },
 ];
 
 export default function NoChatHistoryPlaceholder({ name }) {
   const { sendMessage } = useChatStore();
 
-  const sendQuick = (text) => sendMessage({ text });
-
   return (
-    <div className="flex flex-col items-center justify-center h-full text-center p-6 select-none">
-      <div className="w-16 h-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mb-5">
-        <MessageCircleIcon className="w-8 h-8 text-primary" />
-      </div>
-      <h3 className="text-base-content font-semibold text-lg mb-2">
-        Say hi to {name}
-      </h3>
-      <p className="text-base-content/50 text-sm mb-6 max-w-xs">
-        This is the beginning of your conversation. Send the first message!
-      </p>
+    <div className="flex flex-col items-center justify-center h-full text-center px-8 py-6 select-none">
+      <div className="max-w-xs">
+        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center mx-auto mb-5 border border-primary/15">
+          <span className="text-3xl">👋</span>
+        </div>
+        <h3 className="text-base-content font-semibold text-lg mb-2">
+          Say hi to {name}!
+        </h3>
+        <p className="text-base-content/45 text-sm mb-6 leading-relaxed">
+          This is the beginning of your conversation. Send the first message!
+        </p>
 
-      {/* Quick replies */}
-      <div className="flex flex-wrap gap-2 justify-center">
-        {QUICK_REPLIES.map((r) => (
-          <button
-            key={r.text}
-            onClick={() => sendQuick(r.text)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-base-200 border border-base-300/50 hover:bg-primary/10 hover:border-primary/30 rounded-xl text-sm text-base-content/70 hover:text-base-content transition-all duration-150"
-          >
-            {r.emoji} {r.text}
-          </button>
-        ))}
+        {/* Quick starter buttons */}
+        <div className="flex flex-wrap gap-2 justify-center">
+          {STARTERS.map(({ emoji, text }) => (
+            <button
+              key={text}
+              onClick={() => sendMessage({ text: `${emoji} ${text}` })}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-base-200/70 border border-base-300/50 hover:bg-primary/10 hover:border-primary/30 rounded-full text-[13px] text-base-content/60 hover:text-base-content transition-all duration-150 active:scale-95"
+            >
+              <span>{emoji}</span> {text}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
