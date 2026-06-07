@@ -7,107 +7,97 @@ import { SearchIcon } from "lucide-react";
 
 function formatTime(dateStr) {
   if (!dateStr) return "";
-  const date = new Date(dateStr);
+  const d = new Date(dateStr);
   const now = new Date();
-  const isToday = date.toDateString() === now.toDateString();
-  if (isToday) {
-    return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   }
-  const diffDays = Math.floor((now - date) / 86400000);
-  if (diffDays === 1) return "Yesterday";
-  return date.toLocaleDateString();
+  if (Math.floor((now - d) / 86400000) === 1) return "Yesterday";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-function ChatsList() {
+export default function ChatsList({ onSelect }) {
   const { getChatPartners, chats, isChatsLoading, setSelectedUser, selectedUser } = useChatStore();
   const { onlineUsers } = useAuthStore();
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    getChatPartners();
-  }, [getChatPartners]);
+  useEffect(() => { getChatPartners(); }, [getChatPartners]);
 
   if (isChatsLoading) return <UsersLoadingSkeleton />;
-  if (chats.length === 0) return <NoChatsFound />;
 
   const filtered = chats.filter((c) =>
-    c.fullName.toLowerCase().includes(search.toLowerCase())
+    c.fullName?.toLowerCase().includes(search.toLowerCase())
   );
 
+  const lastMsgPreview = (chat) => {
+    if (!chat.lastMessage) return "No messages yet";
+    const m = chat.lastMessage;
+    if (m.deletedForEveryone) return "🚫 Message deleted";
+    if (m.audio) return "🎤 Voice note";
+    if (m.image) return "📷 Photo";
+    if (m.document) return `📎 ${m.document.name || "File"}`;
+    return m.text || "";
+  };
+
   return (
-    <div className="flex flex-col gap-1">
+    <div className="space-y-1">
       {/* Search bar */}
-      <div className="relative mb-2">
-        <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+      <div className="relative mb-3">
+        <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-base-content/30" />
         <input
-          type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search chats..."
-          className="w-full bg-slate-800/50 border border-slate-700/50 rounded-lg py-2 pl-9 pr-3 text-slate-200 text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+          className="w-full bg-base-200/60 border border-base-300/40 rounded-xl py-2 pl-8.5 pr-3 text-base-content text-xs placeholder-base-content/30 focus:outline-none focus:ring-1 focus:ring-primary/50"
         />
       </div>
 
       {filtered.length === 0 ? (
-        <p className="text-slate-500 text-sm text-center py-4">No chats match your search</p>
+        chats.length === 0 ? <NoChatsFound /> : (
+          <p className="text-center text-base-content/40 text-sm py-6">No chats match</p>
+        )
       ) : (
-        filtered.map((chat) => (
-          <button
-            key={chat._id}
-            onClick={() => setSelectedUser(chat)}
-            className={`w-full flex items-center gap-3 p-3 rounded-xl transition-colors text-left ${
-              selectedUser?._id === chat._id
-                ? "bg-cyan-500/20 border border-cyan-500/30"
-                : "hover:bg-slate-700/40"
-            }`}
-          >
-            {/* Avatar */}
-            <div
-              className={`avatar flex-shrink-0 ${
-                onlineUsers.includes(chat._id) ? "online" : "offline"
-              }`}
-            >
-              <div className="w-11 h-11 rounded-full overflow-hidden">
-                <img
-                  src={chat.profilePic || "/avatar.png"}
-                  alt={chat.fullName}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            </div>
+        filtered.map((chat) => {
+          const isSelected = selectedUser?._id === chat._id;
+          const isOnline = onlineUsers.includes(chat._id);
+          const preview = lastMsgPreview(chat);
 
-            {/* Info */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-200 font-medium text-sm truncate">
-                  {chat.fullName}
-                </span>
-                {chat.lastMessage && (
-                  <span className="text-slate-500 text-[10px] flex-shrink-0 ml-1">
-                    {formatTime(chat.lastMessage.createdAt)}
-                  </span>
-                )}
+          return (
+            <button
+              key={chat._id}
+              onClick={() => { setSelectedUser(chat); onSelect?.(); }}
+              className={`sidebar-item ${isSelected ? "sidebar-item-active" : ""}`}
+            >
+              {/* Avatar */}
+              <div className={`avatar flex-shrink-0 ${isOnline ? "online" : "offline"}`}>
+                <div className="w-11 h-11 rounded-full overflow-hidden">
+                  <img src={chat.profilePic || "/avatar.png"} alt={chat.fullName} className="w-full h-full object-cover" />
+                </div>
               </div>
-              <div className="flex items-center justify-between mt-0.5">
-                <p className="text-slate-500 text-xs truncate">
-                  {chat.lastMessage
-                    ? chat.lastMessage.image && !chat.lastMessage.text
-                      ? "📷 Photo"
-                      : chat.lastMessage.text || ""
-                    : "No messages yet"}
-                </p>
-                {chat.unreadCount > 0 && (
-                  <span className="flex-shrink-0 ml-1 bg-cyan-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
-                    {chat.unreadCount > 99 ? "99+" : chat.unreadCount}
+
+              {/* Info */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <span className={`text-sm font-medium truncate ${isSelected ? "text-primary" : "text-base-content"}`}>
+                    {chat.fullName}
                   </span>
-                )}
+                  {chat.lastMessage && (
+                    <span className="text-base-content/35 text-[10px] flex-shrink-0 ml-1">
+                      {formatTime(chat.lastMessage.createdAt)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between mt-0.5">
+                  <p className="text-base-content/45 text-xs truncate">{preview}</p>
+                  {chat.unreadCount > 0 && (
+                    <span className="badge-unread ml-1">{chat.unreadCount > 99 ? "99+" : chat.unreadCount}</span>
+                  )}
+                </div>
               </div>
-            </div>
-          </button>
-        ))
+            </button>
+          );
+        })
       )}
     </div>
   );
 }
-
-export default ChatsList;

@@ -1,148 +1,187 @@
 import { useState } from "react";
-import { XIcon, SearchIcon, InfoIcon } from "lucide-react";
+import { ArrowLeftIcon, SearchIcon, InfoIcon, XIcon, MoreVerticalIcon, UserXIcon } from "lucide-react";
 import { useChatStore } from "../store/useChatStore";
 import { useAuthStore } from "../store/useAuthStore";
 import GroupInfoPanel from "./GroupInfoPanel";
+import { axiosInstance } from "../lib/axios";
+import toast from "react-hot-toast";
 
 function formatLastSeen(lastSeen) {
-  if (!lastSeen) return "Online";
+  if (!lastSeen) return null;
   const date = new Date(lastSeen);
-  const now = new Date();
-  const diffMs = now - date;
-  const diffMins = Math.floor(diffMs / 60000);
-  if (diffMins < 1) return "Last seen just now";
-  if (diffMins < 60) return `Last seen ${diffMins}m ago`;
+  const diffMins = Math.floor((Date.now() - date) / 60000);
+  if (diffMins < 1) return "last seen just now";
+  if (diffMins < 60) return `last seen ${diffMins}m ago`;
   const h = Math.floor(diffMins / 60);
-  if (h < 24) return `Last seen ${h}h ago`;
-  return `Last seen ${date.toLocaleDateString()}`;
+  if (h < 24) return `last seen ${h}h ago`;
+  return `last seen ${date.toLocaleDateString()}`;
 }
 
-function ChatHeader() {
-  const { selectedUser, selectedGroup, setSelectedUser, setSelectedGroup, typingUsers, searchMessages, clearSearch, searchResults, isSearching } = useChatStore();
-  const { onlineUsers } = useAuthStore();
+export default function ChatHeader({ onBack }) {
+  const {
+    selectedUser, selectedGroup,
+    setSelectedUser, setSelectedGroup,
+    typingUsers, searchMessages, clearSearch, searchResults, isSearching,
+  } = useChatStore();
+  const { onlineUsers, authUser } = useAuthStore();
+
   const [showSearch, setShowSearch] = useState(false);
   const [showGroupInfo, setShowGroupInfo] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [searchQ, setSearchQ] = useState("");
 
   const isGroup = !!selectedGroup;
-  const person = selectedUser;
-
-  const isOnline = person ? onlineUsers.includes(person._id) : false;
+  const isOnline = selectedUser ? onlineUsers.includes(selectedUser._id) : false;
   const typingList = Object.keys(typingUsers);
   const isTyping = typingList.length > 0;
+
+  const lastSeen = formatLastSeen(selectedUser?.lastSeen);
 
   const handleClose = () => {
     if (isGroup) setSelectedGroup(null);
     else setSelectedUser(null);
     clearSearch();
     setShowSearch(false);
+    onBack?.();
   };
 
-  const handleSearch = (e) => {
-    const v = e.target.value;
+  const handleSearch = (v) => {
     setSearchQ(v);
-    const contactId = selectedUser?._id || null;
-    searchMessages(v, contactId);
+    searchMessages(v, selectedUser?._id || null);
+  };
+
+  const handleBlock = async () => {
+    if (!selectedUser) return;
+    try {
+      await axiosInstance.post(`/auth/block/${selectedUser._id}`);
+      toast.success(`${selectedUser.fullName} blocked`);
+      setSelectedUser(null);
+      onBack?.();
+    } catch {
+      toast.error("Failed to block user");
+    }
+    setShowMenu(false);
   };
 
   return (
     <>
-      <div className="flex justify-between items-center bg-slate-800/50 border-b border-slate-700/50 px-4 py-3 min-h-[64px] flex-shrink-0">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 px-3 md:px-4 py-3 bg-base-100/90 backdrop-blur-sm border-b border-base-300/40 flex-shrink-0 min-h-[60px]">
+        {/* Mobile back button */}
+        <button
+          onClick={handleClose}
+          className="md:hidden btn-ghost-sm flex-shrink-0"
+          aria-label="Back"
+        >
+          <ArrowLeftIcon className="w-5 h-5" />
+        </button>
+
+        {/* Avatar + info */}
+        <button
+          className="flex items-center gap-3 flex-1 min-w-0 hover:opacity-80 transition-opacity text-left"
+          onClick={() => isGroup && setShowGroupInfo(true)}
+        >
           {isGroup ? (
-            <>
-              <button onClick={() => setShowGroupInfo(true)} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
-                <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-700 flex-shrink-0">
-                  {selectedGroup.avatar ? (
-                    <img src={selectedGroup.avatar} alt={selectedGroup.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-lg font-bold text-slate-300">
-                      {selectedGroup.name[0].toUpperCase()}
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <h3 className="text-slate-200 font-medium text-sm">{selectedGroup.name}</h3>
-                  <p className="text-xs text-slate-400">{selectedGroup.members?.length} members</p>
-                </div>
-              </button>
-            </>
+            <div className="w-10 h-10 rounded-full overflow-hidden bg-base-300 flex-shrink-0 flex items-center justify-center">
+              {selectedGroup.avatar ? (
+                <img src={selectedGroup.avatar} alt={selectedGroup.name} className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-base font-bold text-base-content/70">
+                  {selectedGroup.name[0].toUpperCase()}
+                </span>
+              )}
+            </div>
           ) : (
-            <div className="flex items-center gap-3">
-              <div className={`avatar ${isOnline ? "online" : "offline"}`}>
-                <div className="w-10 rounded-full">
-                  <img src={person?.profilePic || "/avatar.png"} alt={person?.fullName} />
-                </div>
-              </div>
-              <div>
-                <h3 className="text-slate-200 font-medium text-sm">{person?.fullName}</h3>
-                <p className="text-xs">
-                  {isTyping ? (
-                    <span className="text-cyan-400 animate-pulse">typing...</span>
-                  ) : isOnline ? (
-                    <span className="text-green-400">Online</span>
-                  ) : (
-                    <span className="text-slate-400">{formatLastSeen(person?.lastSeen)}</span>
-                  )}
-                </p>
+            <div className={`avatar ${isOnline ? "online" : "offline"} flex-shrink-0`}>
+              <div className="w-10 rounded-full">
+                <img src={selectedUser?.profilePic || "/avatar.png"} alt={selectedUser?.fullName} />
               </div>
             </div>
           )}
-        </div>
 
-        <div className="flex items-center gap-2">
-          {/* Search in chat */}
+          <div className="min-w-0">
+            <p className="text-base-content font-semibold text-sm truncate">
+              {isGroup ? selectedGroup.name : selectedUser?.fullName}
+            </p>
+            <p className="text-xs truncate">
+              {isGroup ? (
+                <span className="text-base-content/50">
+                  {isTyping
+                    ? `${typingList.length} member${typingList.length > 1 ? "s" : ""} typing...`
+                    : `${selectedGroup.members?.length} members`}
+                </span>
+              ) : isTyping ? (
+                <span className="text-primary animate-pulse">typing...</span>
+              ) : isOnline ? (
+                <span className="text-success">Online</span>
+              ) : lastSeen ? (
+                <span className="text-base-content/50">{lastSeen}</span>
+              ) : null}
+            </p>
+          </div>
+        </button>
+
+        {/* Actions */}
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {/* Search toggle */}
           {showSearch ? (
-            <input
-              autoFocus
-              value={searchQ}
-              onChange={handleSearch}
-              placeholder="Search messages..."
-              className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 w-48"
-            />
-          ) : null}
+            <div className="flex items-center gap-1">
+              <input
+                autoFocus
+                value={searchQ}
+                onChange={(e) => handleSearch(e.target.value)}
+                placeholder="Search..."
+                className="bg-base-200 border border-base-300/60 rounded-xl px-3 py-1.5 text-sm text-base-content placeholder-base-content/30 focus:outline-none focus:ring-1 focus:ring-primary w-40 sm:w-52"
+              />
+              <button
+                onClick={() => { setShowSearch(false); setSearchQ(""); clearSearch(); }}
+                className="btn-ghost-sm"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <button onClick={() => setShowSearch(true)} className="btn-ghost-sm" aria-label="Search">
+              <SearchIcon className="w-4 h-4" />
+            </button>
+          )}
 
-          <button
-            onClick={() => { setShowSearch((v) => !v); if (showSearch) { setSearchQ(""); clearSearch(); } }}
-            className="p-2 text-slate-400 hover:text-slate-200 transition-colors rounded-lg hover:bg-slate-700"
-            aria-label="Search"
-          >
-            <SearchIcon className="w-4 h-4" />
-          </button>
-
+          {/* Group info */}
           {isGroup && (
-            <button
-              onClick={() => setShowGroupInfo(true)}
-              className="p-2 text-slate-400 hover:text-slate-200 transition-colors rounded-lg hover:bg-slate-700"
-              aria-label="Group info"
-            >
+            <button onClick={() => setShowGroupInfo(true)} className="btn-ghost-sm" aria-label="Group info">
               <InfoIcon className="w-4 h-4" />
             </button>
           )}
 
-          <button
-            onClick={handleClose}
-            className="p-2 text-slate-400 hover:text-slate-200 transition-colors rounded-lg hover:bg-slate-700"
-            aria-label="Close"
-          >
+          {/* More options menu */}
+          {!isGroup && (
+            <div className="relative">
+              <button onClick={() => setShowMenu((v) => !v)} className="btn-ghost-sm" aria-label="More">
+                <MoreVerticalIcon className="w-4 h-4" />
+              </button>
+              {showMenu && (
+                <div className="absolute right-0 top-9 z-40 bg-base-200 border border-base-300/60 rounded-xl shadow-glass py-1.5 w-44 animate-fade-in">
+                  <button
+                    onClick={handleBlock}
+                    className="flex items-center gap-2.5 w-full px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
+                  >
+                    <UserXIcon className="w-4 h-4" />
+                    Block user
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Desktop close */}
+          <button onClick={handleClose} className="btn-ghost-sm hidden md:flex" aria-label="Close">
             <XIcon className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Search results banner */}
-      {showSearch && searchQ && (
-        <div className="bg-slate-800/80 border-b border-slate-700/50 px-4 py-2 text-xs text-slate-400">
-          {isSearching ? "Searching..." : `${searchResults.length} result${searchResults.length !== 1 ? "s" : ""} for "${searchQ}"`}
-        </div>
-      )}
-
-      {/* Group info panel */}
       {showGroupInfo && selectedGroup && (
         <GroupInfoPanel onClose={() => setShowGroupInfo(false)} />
       )}
     </>
   );
 }
-
-export default ChatHeader;

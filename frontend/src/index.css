@@ -1,35 +1,182 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ── CSS custom property for animated border ─────────────────────────────── */
 @property --border-angle {
   inherits: false;
   initial-value: 0deg;
   syntax: "<angle>";
 }
 
-.input {
-  @apply w-full bg-slate-800/50 border border-slate-700 rounded-lg py-2 pl-10 pr-4 text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-cyan-500 focus:border-transparent;
+/* ── Base resets ─────────────────────────────────────────────────────────── */
+@layer base {
+  html {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.4);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.7);
+  }
 }
 
-.auth-input-icon {
-  @apply absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 size-5;
+/* ── Component utilities ─────────────────────────────────────────────────── */
+@layer components {
+  /* Auth form inputs */
+  .input-auth {
+    @apply w-full bg-base-200 border border-base-300 rounded-xl py-3 pl-11 pr-4
+           text-base-content placeholder-base-content/40
+           focus:ring-2 focus:ring-primary/50 focus:border-primary
+           transition-all duration-200 outline-none text-sm;
+  }
+
+  .input-auth-icon {
+    @apply absolute left-4 top-1/2 -translate-y-1/2 text-base-content/40 w-4 h-4;
+  }
+
+  .label-auth {
+    @apply block text-sm font-medium text-base-content/70 mb-1.5;
+  }
+
+  /* Glassmorphism cards */
+  .glass-card {
+    @apply bg-base-100/80 backdrop-blur-md border border-base-300/50
+           shadow-glass rounded-2xl;
+  }
+
+  .glass-card-dark {
+    @apply bg-slate-900/80 backdrop-blur-md border border-slate-700/50
+           shadow-glass rounded-2xl;
+  }
+
+  /* Buttons */
+  .btn-primary-grad {
+    @apply bg-gradient-to-r from-cyan-500 to-cyan-600 text-white
+           rounded-xl px-6 py-3 font-semibold text-sm
+           hover:from-cyan-600 hover:to-cyan-700
+           active:scale-95
+           transition-all duration-200
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100
+           shadow-md hover:shadow-glow;
+  }
+
+  .btn-ghost-sm {
+    @apply p-2 rounded-xl text-base-content/50 hover:text-base-content
+           hover:bg-base-200/60 transition-all duration-150 active:scale-95;
+  }
+
+  /* Message input area */
+  .msg-input {
+    @apply flex-1 bg-base-200/60 border border-base-300/60 rounded-2xl
+           py-3 px-4 text-base-content placeholder-base-content/30
+           focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/60
+           text-sm transition-all duration-200 resize-none;
+  }
+
+  /* Sidebar item */
+  .sidebar-item {
+    @apply w-full flex items-center gap-3 px-3 py-2.5 rounded-xl
+           transition-all duration-150 text-left
+           hover:bg-base-200/60 active:scale-98;
+  }
+
+  .sidebar-item-active {
+    @apply bg-primary/15 border border-primary/20;
+  }
+
+  /* Badge */
+  .badge-unread {
+    @apply flex-shrink-0 bg-primary text-white text-[10px] font-bold
+           rounded-full min-w-[18px] h-[18px] flex items-center
+           justify-center px-1 leading-none;
+  }
+
+  /* Auth badges */
+  .auth-badge {
+    @apply inline-flex items-center px-3 py-1 text-xs font-medium
+           rounded-full bg-primary/20 text-primary;
+  }
+
+  /* Skeleton shimmer */
+  .skeleton-shimmer {
+    @apply animate-pulse bg-base-300/60 rounded;
+  }
+
+  /* Typing dots */
+  .typing-dot {
+    @apply w-1.5 h-1.5 rounded-full bg-current animate-typing-dot;
+  }
+
+  /* Chat bubble overrides for custom themes */
+  .bubble-sent {
+    @apply bg-gradient-to-br from-cyan-500 to-cyan-600 text-white
+           rounded-2xl rounded-br-sm shadow-message;
+  }
+
+  .bubble-received {
+    @apply bg-base-200 text-base-content
+           rounded-2xl rounded-bl-sm shadow-message border border-base-300/30;
+  }
 }
 
-.auth-input-label {
-  @apply block text-sm font-medium text-slate-300 mb-2;
-}
+/* ── Animations ──────────────────────────────────────────────────────────── */
+@layer utilities {
+  .animate-fade-in {
+    animation: fadeIn 0.2s ease-out;
+  }
 
-.auth-badge {
-  @apply inline-flex items-center px-3 py-1 text-xs font-medium rounded-full bg-cyan-500/20 text-cyan-300;
-}
+  .animate-slide-up {
+    animation: slideUp 0.25s ease-out;
+  }
 
-.auth-btn {
-  @apply w-full bg-cyan-500 text-white rounded-lg py-2.5 font-medium
-  hover:bg-cyan-600 focus:ring-2 focus:ring-cyan-500;
-}
+  .animate-slide-in-right {
+    animation: slideInRight 0.25s ease-out;
+  }
 
-.auth-link {
-  @apply px-4 py-2 inline-block bg-cyan-500/10 rounded-lg text-cyan-400
-  hover:text-cyan-500 text-sm transition-colors;
+  /* Animated gradient border */
+  .animated-border {
+    background:
+      linear-gradient(45deg, #0f172a, #1e293b 50%, #0f172a) padding-box,
+      conic-gradient(
+        from var(--border-angle),
+        theme(colors.slate.600 / 48%) 80%,
+        theme(colors.cyan.500) 86%,
+        theme(colors.cyan.300) 90%,
+        theme(colors.cyan.500) 94%,
+        theme(colors.slate.600 / 48%)
+      ) border-box;
+    border: 1px solid transparent;
+    animation: border 4s linear infinite;
+  }
+
+  /* Chat wallpaper patterns */
+  .chat-bg-pattern {
+    background-image:
+      radial-gradient(circle at 20% 80%, rgba(6, 182, 212, 0.04) 0%, transparent 50%),
+      radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.04) 0%, transparent 50%),
+      url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%236b7280' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
 }

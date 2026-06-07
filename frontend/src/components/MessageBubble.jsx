@@ -1,28 +1,41 @@
 import { useState, useRef, useEffect } from "react";
 import {
   CheckIcon, TrashIcon, MoreVerticalIcon, StarIcon, ReplyIcon,
-  PencilIcon, DownloadIcon, FileIcon, PlayIcon, PauseIcon, ForwardIcon,
+  PencilIcon, DownloadIcon, PlayIcon, PauseIcon, ForwardIcon, CopyIcon,
 } from "lucide-react";
 import { useChatStore } from "../store/useChatStore";
 import { useAuthStore } from "../store/useAuthStore";
+import toast from "react-hot-toast";
 
-// ── Ticks ─────────────────────────────────────────────────────────────────────
+/* ── Read receipt ticks ─────────────────────────────────────────────────── */
 function Ticks({ msg }) {
   const { authUser } = useAuthStore();
   const isMine = msg.senderId === authUser._id || msg.senderId?._id === authUser._id;
   if (!isMine) return null;
-  if (msg.isOptimistic) return <CheckIcon className="w-3 h-3 text-slate-400" />;
-  if (msg.readAt) return (
-    <span className="inline-flex"><CheckIcon className="w-3 h-3 text-blue-400 -mr-1.5" /><CheckIcon className="w-3 h-3 text-blue-400" /></span>
-  );
-  if (msg.deliveredAt) return (
-    <span className="inline-flex"><CheckIcon className="w-3 h-3 text-slate-400 -mr-1.5" /><CheckIcon className="w-3 h-3 text-slate-400" /></span>
-  );
-  return <CheckIcon className="w-3 h-3 text-slate-400" />;
+  if (msg.isOptimistic) {
+    return <CheckIcon className="w-3 h-3 text-base-content/30" />;
+  }
+  if (msg.readAt) {
+    return (
+      <span className="inline-flex items-center">
+        <CheckIcon className="w-3 h-3 text-info -mr-1.5" />
+        <CheckIcon className="w-3 h-3 text-info" />
+      </span>
+    );
+  }
+  if (msg.deliveredAt) {
+    return (
+      <span className="inline-flex items-center">
+        <CheckIcon className="w-3 h-3 text-base-content/40 -mr-1.5" />
+        <CheckIcon className="w-3 h-3 text-base-content/40" />
+      </span>
+    );
+  }
+  return <CheckIcon className="w-3 h-3 text-base-content/30" />;
 }
 
-// ── Audio player ──────────────────────────────────────────────────────────────
-function AudioPlayer({ src, duration }) {
+/* ── Voice note player ──────────────────────────────────────────────────── */
+function AudioPlayer({ src, duration, isMine }) {
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -30,17 +43,14 @@ function AudioPlayer({ src, duration }) {
 
   const toggle = () => {
     if (!audioRef.current) return;
-    if (playing) { audioRef.current.pause(); } else { audioRef.current.play(); }
+    playing ? audioRef.current.pause() : audioRef.current.play();
     setPlaying(!playing);
   };
 
-  const formatTime = (s) => {
-    const t = isNaN(s) ? 0 : Math.floor(s);
-    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-  };
+  const fmt = (s) => `${Math.floor((isNaN(s) ? 0 : s) / 60)}:${String(Math.floor((isNaN(s) ? 0 : s) % 60)).padStart(2, "0")}`;
 
   return (
-    <div className="flex items-center gap-2 min-w-[180px]">
+    <div className="flex items-center gap-2.5 py-1 min-w-[180px] max-w-[220px]">
       <audio
         ref={audioRef}
         src={src}
@@ -51,71 +61,96 @@ function AudioPlayer({ src, duration }) {
         }}
         onEnded={() => { setPlaying(false); setProgress(0); setCurrentTime(0); }}
       />
-      <button onClick={toggle} className="flex-shrink-0 w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors">
+      <button
+        onClick={toggle}
+        className={`flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+          isMine ? "bg-white/20 hover:bg-white/30" : "bg-primary/15 hover:bg-primary/25 text-primary"
+        }`}
+      >
         {playing ? <PauseIcon className="w-4 h-4" /> : <PlayIcon className="w-4 h-4" />}
       </button>
       <div className="flex-1">
-        <div className="h-1.5 bg-white/20 rounded-full overflow-hidden">
-          <div className="h-full bg-cyan-400 rounded-full transition-all" style={{ width: `${progress}%` }} />
+        {/* Waveform-like bar */}
+        <div className="h-1.5 bg-current/20 rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all ${isMine ? "bg-white/70" : "bg-primary/70"}`}
+            style={{ width: `${progress}%` }}
+          />
         </div>
-        <div className="flex justify-between mt-0.5">
-          <span className="text-[10px] opacity-60">{formatTime(currentTime)}</span>
-          <span className="text-[10px] opacity-60">{formatTime(duration || 0)}</span>
+        <div className="flex justify-between mt-1">
+          <span className="text-[10px] opacity-50">{fmt(currentTime)}</span>
+          <span className="text-[10px] opacity-50">{fmt(duration || 0)}</span>
         </div>
       </div>
     </div>
   );
 }
 
-// ── Document attachment ────────────────────────────────────────────────────────
+/* ── Document card ──────────────────────────────────────────────────────── */
 function DocAttachment({ doc, isMine }) {
-  const sizeStr = doc.size
+  const size = doc.size
     ? doc.size > 1024 * 1024
       ? `${(doc.size / 1024 / 1024).toFixed(1)} MB`
       : `${Math.round(doc.size / 1024)} KB`
     : "";
 
-  const icon = doc.mimeType?.includes("pdf")
-    ? "📄" : doc.mimeType?.includes("image")
-    ? "🖼️" : doc.mimeType?.includes("zip") || doc.mimeType?.includes("rar")
-    ? "🗜️" : doc.mimeType?.includes("video")
-    ? "🎬" : doc.mimeType?.includes("audio")
-    ? "🎵" : "📎";
+  const ext = doc.name?.split(".").pop()?.toUpperCase() || "FILE";
+  const extColors = {
+    PDF: "text-red-400 bg-red-500/10",
+    DOC: "text-blue-400 bg-blue-500/10",
+    DOCX: "text-blue-400 bg-blue-500/10",
+    XLS: "text-green-400 bg-green-500/10",
+    XLSX: "text-green-400 bg-green-500/10",
+    ZIP: "text-yellow-400 bg-yellow-500/10",
+    RAR: "text-yellow-400 bg-yellow-500/10",
+    MP4: "text-purple-400 bg-purple-500/10",
+    MP3: "text-pink-400 bg-pink-500/10",
+  };
+  const colorClass = extColors[ext] || "text-base-content/60 bg-base-300/30";
 
   return (
     <a
       href={doc.url}
       target="_blank"
       rel="noreferrer"
-      className={`flex items-center gap-2 rounded-lg px-3 py-2 mb-1 min-w-[180px] ${isMine ? "bg-white/10 hover:bg-white/20" : "bg-slate-800/60 hover:bg-slate-700"} transition-colors`}
       download={doc.name}
+      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 mb-1 min-w-[180px] max-w-[240px] transition-all ${
+        isMine ? "bg-white/10 hover:bg-white/20" : "bg-base-300/30 hover:bg-base-300/50"
+      }`}
     >
-      <span className="text-xl flex-shrink-0">{icon}</span>
+      <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${colorClass}`}>
+        {ext.slice(0, 4)}
+      </div>
       <div className="flex-1 min-w-0">
         <p className="text-xs font-medium truncate">{doc.name}</p>
-        {sizeStr && <p className="text-[10px] opacity-60">{sizeStr}</p>}
+        {size && <p className="text-[10px] opacity-50">{size}</p>}
       </div>
-      <DownloadIcon className="w-4 h-4 opacity-60 flex-shrink-0" />
+      <DownloadIcon className="w-3.5 h-3.5 opacity-50 flex-shrink-0" />
     </a>
   );
 }
 
-// ── Reply preview inside bubble ───────────────────────────────────────────────
-function ReplyPreviewInBubble({ reply, isMine }) {
+/* ── Reply preview inside bubble ───────────────────────────────────────── */
+function ReplyPreviewBubble({ reply, isMine }) {
   if (!reply) return null;
   const preview = reply.text
-    ? reply.text.slice(0, 50) + (reply.text.length > 50 ? "..." : "")
-    : reply.image ? "📷 Photo" : reply.document ? `📄 ${reply.document.name}` : reply.audio ? "🎤 Voice" : "...";
+    ? reply.text.slice(0, 60) + (reply.text.length > 60 ? "…" : "")
+    : reply.image ? "📷 Photo"
+    : reply.document ? `📎 ${reply.document.name}`
+    : reply.audio ? "🎤 Voice note"
+    : "…";
 
   return (
-    <div className={`text-xs rounded-lg px-2 py-1 mb-1.5 border-l-2 ${isMine ? "bg-white/10 border-white/40" : "bg-slate-800/50 border-cyan-500"}`}>
-      <span className="opacity-60">{preview}</span>
+    <div className={`rounded-lg px-2.5 py-1.5 mb-2 border-l-2 text-xs ${
+      isMine ? "bg-white/10 border-white/40 text-white/70" : "bg-base-300/30 border-primary text-base-content/60"
+    }`}>
+      {preview}
     </div>
   );
 }
 
-// ── Reactions bar ─────────────────────────────────────────────────────────────
-const QUICK_EMOJIS = ["❤️","😂","👍","😮","😢","🙏"];
+/* ── Reaction bar ───────────────────────────────────────────────────────── */
+const QUICK_EMOJIS = ["❤️", "😂", "👍", "😮", "😢", "🙏", "🔥", "👏"];
 
 function ReactionsBar({ msg }) {
   const { reactToMessage } = useChatStore();
@@ -129,30 +164,37 @@ function ReactionsBar({ msg }) {
     (r) => r.userId === authUser._id || r.userId?._id === authUser._id
   )?.emoji;
 
+  if (!Object.keys(counts).length && !showPicker) return null;
+
   return (
-    <div className="flex flex-wrap gap-0.5 mt-1 items-center">
+    <div className="flex flex-wrap gap-1 mt-1 items-center">
       {Object.entries(counts).map(([emoji, count]) => (
         <button
           key={emoji}
           onClick={() => reactToMessage(msg._id, emoji)}
-          className={`text-xs px-1.5 py-0.5 rounded-full border transition-colors ${myReaction === emoji ? "bg-cyan-500/30 border-cyan-500/50" : "bg-slate-700/60 border-slate-600/50 hover:bg-slate-600/60"}`}
+          className={`text-xs px-2 py-0.5 rounded-full border transition-all active:scale-90 ${
+            myReaction === emoji
+              ? "bg-primary/20 border-primary/40 text-primary"
+              : "bg-base-200/60 border-base-300/40 text-base-content/70 hover:bg-base-300/50"
+          }`}
         >
-          {emoji} {count > 1 && <span className="opacity-70">{count}</span>}
+          {emoji}{count > 1 && <span className="ml-0.5 opacity-70">{count}</span>}
         </button>
       ))}
       <button
         onClick={() => setShowPicker((v) => !v)}
-        className="text-[10px] text-slate-500 hover:text-slate-300 px-1 transition-colors"
+        className="text-base-content/30 hover:text-base-content/60 text-sm px-1 transition-colors"
+        title="React"
       >
-        +
+        {showPicker ? "✕" : "＋"}
       </button>
       {showPicker && (
-        <div className="flex gap-1 ml-1 flex-wrap">
+        <div className="flex gap-1 flex-wrap mt-1">
           {QUICK_EMOJIS.map((e) => (
             <button
               key={e}
               onClick={() => { reactToMessage(msg._id, e); setShowPicker(false); }}
-              className="text-base hover:scale-125 transition-transform"
+              className="text-base hover:scale-125 transition-transform active:scale-90"
             >
               {e}
             </button>
@@ -163,10 +205,10 @@ function ReactionsBar({ msg }) {
   );
 }
 
-// ── Main bubble ───────────────────────────────────────────────────────────────
-function MessageBubble({ msg }) {
+/* ── Main MessageBubble ─────────────────────────────────────────────────── */
+export default function MessageBubble({ msg }) {
   const { authUser } = useAuthStore();
-  const { deleteMessage, starMessage, setReplyingTo, editMessage, sendMessage, selectedUser, selectedGroup } = useChatStore();
+  const { deleteMessage, starMessage, setReplyingTo, editMessage, sendMessage } = useChatStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState("");
@@ -185,154 +227,176 @@ function MessageBubble({ msg }) {
 
   const timeStr = new Date(msg.createdAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
+  const handleCopy = () => {
+    if (msg.text) {
+      navigator.clipboard.writeText(msg.text).then(() => toast.success("Copied!"));
+    }
+    setMenuOpen(false);
+  };
+
   const handleForward = () => {
-    // Simple forward — re-send to same conversation with forwarded flag
     if (msg.text) sendMessage({ text: msg.text, isForwarded: true });
     else if (msg.image) sendMessage({ image: msg.image, isForwarded: true });
     setMenuOpen(false);
   };
 
+  /* Deleted message */
   if (msg.deletedForEveryone) {
     return (
-      <div className={`chat ${isMine ? "chat-end" : "chat-start"}`}>
-        <div className="chat-bubble bg-slate-700/40 text-slate-500 italic text-xs">🚫 This message was deleted</div>
+      <div className={`flex ${isMine ? "justify-end" : "justify-start"} mb-1`}>
+        <div className="px-4 py-2 rounded-2xl bg-base-300/30 border border-base-300/30 text-base-content/40 italic text-xs max-w-xs">
+          🚫 This message was deleted
+        </div>
       </div>
     );
   }
 
+  /* Edit mode */
   if (editing) {
     return (
-      <div className={`chat ${isMine ? "chat-end" : "chat-start"}`}>
-        <div className={`max-w-xs md:max-w-sm lg:max-w-md ${isMine ? "ml-auto" : "mr-auto"}`}>
-          <form
-            onSubmit={(e) => { e.preventDefault(); editMessage(msg._id, editText); setEditing(false); }}
-            className="flex gap-2"
-          >
-            <input
-              autoFocus
-              value={editText}
-              onChange={(e) => setEditText(e.target.value)}
-              className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-cyan-500"
-            />
-            <button type="submit" className="text-xs bg-cyan-500 text-white px-3 py-1.5 rounded-lg hover:bg-cyan-600">Save</button>
-            <button type="button" onClick={() => setEditing(false)} className="text-xs bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg hover:bg-slate-600">Cancel</button>
-          </form>
-        </div>
+      <div className={`flex ${isMine ? "justify-end" : "justify-start"} mb-1`}>
+        <form
+          onSubmit={(e) => { e.preventDefault(); editMessage(msg._id, editText); setEditing(false); }}
+          className="flex gap-2 w-full max-w-sm"
+        >
+          <input
+            autoFocus
+            value={editText}
+            onChange={(e) => setEditText(e.target.value)}
+            className="flex-1 bg-base-200 border border-base-300 rounded-xl px-3 py-2 text-base-content text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+          <button type="submit" className="px-3 py-2 bg-primary text-white text-xs rounded-xl hover:bg-primary/80 font-medium">Save</button>
+          <button type="button" onClick={() => setEditing(false)} className="px-3 py-2 bg-base-300 text-base-content/70 text-xs rounded-xl hover:bg-base-300/80">✕</button>
+        </form>
       </div>
     );
   }
 
   return (
-    <div className={`chat ${isMine ? "chat-end" : "chat-start"} group`}>
+    <div className={`flex flex-col ${isMine ? "items-end" : "items-start"} mb-1 group`}>
       {/* Sender name in groups */}
       {!isMine && msg.senderId?.fullName && (
-        <div className="chat-header text-xs text-slate-400 mb-0.5">{msg.senderId.fullName}</div>
+        <span className="text-[10px] text-primary font-semibold ml-1 mb-0.5">{msg.senderId.fullName}</span>
       )}
 
-      <div
-        className={`chat-bubble relative max-w-xs md:max-w-sm lg:max-w-md ${
-          isMine
-            ? "bg-gradient-to-br from-cyan-600 to-cyan-700 text-white"
-            : "bg-slate-700 text-slate-100"
-        }`}
-      >
-        {/* Forward indicator */}
-        {msg.isForwarded && (
-          <div className="flex items-center gap-1 text-[10px] opacity-60 mb-1">
-            <ForwardIcon className="w-3 h-3" />
-            <span>Forwarded</span>
-          </div>
-        )}
-
-        {/* Reply preview */}
-        {msg.replyTo && <ReplyPreviewInBubble reply={msg.replyTo} isMine={isMine} />}
-
-        {/* Star indicator */}
-        {isStarred && <StarIcon className="w-3 h-3 text-yellow-400 absolute -top-1.5 -left-1.5 fill-yellow-400" />}
-
-        {/* Content */}
-        {msg.image && (
-          <a href={msg.image} target="_blank" rel="noreferrer">
-            <img src={msg.image} alt="Shared" className="rounded-lg max-h-56 w-full object-cover mb-1 cursor-pointer hover:opacity-90 transition-opacity" />
-          </a>
-        )}
-        {msg.document && <DocAttachment doc={msg.document} isMine={isMine} />}
-        {msg.audio && <AudioPlayer src={msg.audio} duration={msg.audioDuration} />}
-        {msg.text && <p className="text-sm leading-relaxed break-words">{msg.text}</p>}
-
-        {/* Edited badge */}
-        {msg.isEdited && <span className="text-[9px] opacity-50 italic"> (edited)</span>}
-
-        {/* Time + ticks */}
-        <div className={`flex items-center gap-1 mt-1 ${isMine ? "justify-end" : "justify-start"}`}>
-          <span className="text-[10px] opacity-60">{timeStr}</span>
-          <Ticks msg={msg} />
-        </div>
-
-        {/* Context menu trigger */}
-        <button
-          className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-black/20"
-          onClick={() => setMenuOpen((o) => !o)}
-          aria-label="Options"
+      <div className="relative flex items-end gap-1.5">
+        {/* The bubble */}
+        <div
+          className={`relative max-w-[min(320px,75vw)] rounded-2xl px-3.5 py-2.5 shadow-message ${
+            isMine
+              ? "bubble-sent rounded-br-sm ml-8"
+              : "bubble-received rounded-bl-sm mr-8"
+          }`}
         >
-          <MoreVerticalIcon className="w-3.5 h-3.5" />
-        </button>
+          {/* Forwarded label */}
+          {msg.isForwarded && (
+            <div className={`flex items-center gap-1 text-[10px] mb-1.5 ${isMine ? "text-white/50" : "text-base-content/40"}`}>
+              <ForwardIcon className="w-3 h-3" />
+              Forwarded
+            </div>
+          )}
 
-        {/* Context menu */}
-        {menuOpen && (
-          <div
-            ref={menuRef}
-            className={`absolute z-30 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl py-1 w-48 text-sm ${isMine ? "right-0 top-7" : "left-0 top-7"}`}
-          >
-            <button
-              onClick={() => { setReplyingTo(msg); setMenuOpen(false); }}
-              className="flex items-center gap-2.5 w-full px-3 py-2 text-slate-300 hover:bg-slate-700 transition-colors"
-            >
-              <ReplyIcon className="w-4 h-4" /> Reply
-            </button>
-            <button
-              onClick={() => { starMessage(msg._id); setMenuOpen(false); }}
-              className="flex items-center gap-2.5 w-full px-3 py-2 text-slate-300 hover:bg-slate-700 transition-colors"
-            >
-              <StarIcon className="w-4 h-4" /> {isStarred ? "Unstar" : "Star"}
-            </button>
-            {isMine && msg.text && (
-              <button
-                onClick={() => { setEditText(msg.text); setEditing(true); setMenuOpen(false); }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-slate-300 hover:bg-slate-700 transition-colors"
-              >
-                <PencilIcon className="w-4 h-4" /> Edit
-              </button>
+          {/* Reply context */}
+          {msg.replyTo && <ReplyPreviewBubble reply={msg.replyTo} isMine={isMine} />}
+
+          {/* Star indicator */}
+          {isStarred && (
+            <StarIcon className="w-3 h-3 text-warning fill-warning absolute -top-1.5 -left-1.5" />
+          )}
+
+          {/* Image */}
+          {msg.image && (
+            <a href={msg.image} target="_blank" rel="noreferrer" className="block mb-1.5">
+              <img
+                src={msg.image}
+                alt="Shared"
+                className="rounded-xl max-h-60 w-full object-cover hover:opacity-90 transition-opacity"
+                loading="lazy"
+              />
+            </a>
+          )}
+
+          {/* Document */}
+          {msg.document && <DocAttachment doc={msg.document} isMine={isMine} />}
+
+          {/* Audio */}
+          {msg.audio && <AudioPlayer src={msg.audio} duration={msg.audioDuration} isMine={isMine} />}
+
+          {/* Text */}
+          {msg.text && (
+            <p className={`text-sm leading-relaxed break-words ${isMine ? "text-white" : "text-base-content"}`}>
+              {msg.text}
+            </p>
+          )}
+
+          {/* Edited + time + ticks */}
+          <div className={`flex items-center gap-1 mt-1.5 ${isMine ? "justify-end" : "justify-start"}`}>
+            {msg.isEdited && (
+              <span className={`text-[9px] ${isMine ? "text-white/40" : "text-base-content/35"} italic`}>edited</span>
             )}
-            <button
-              onClick={handleForward}
-              className="flex items-center gap-2.5 w-full px-3 py-2 text-slate-300 hover:bg-slate-700 transition-colors"
-            >
-              <ForwardIcon className="w-4 h-4" /> Forward
-            </button>
-            <div className="h-px bg-slate-700 my-1" />
-            <button
-              onClick={() => { deleteMessage(msg._id, false); setMenuOpen(false); }}
-              className="flex items-center gap-2.5 w-full px-3 py-2 text-red-400 hover:bg-red-500/10 transition-colors"
-            >
-              <TrashIcon className="w-4 h-4" /> Delete for me
-            </button>
-            {isMine && (
-              <button
-                onClick={() => { deleteMessage(msg._id, true); setMenuOpen(false); }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-red-400 hover:bg-red-500/10 transition-colors"
-              >
-                <TrashIcon className="w-4 h-4" /> Delete for everyone
-              </button>
-            )}
+            <span className={`text-[10px] ${isMine ? "text-white/50" : "text-base-content/40"}`}>{timeStr}</span>
+            <Ticks msg={msg} />
           </div>
-        )}
+
+          {/* Context menu trigger — appears on hover */}
+          <button
+            className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded-lg hover:bg-black/10"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-label="Message options"
+          >
+            <MoreVerticalIcon className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Context menu */}
+          {menuOpen && (
+            <div
+              ref={menuRef}
+              className={`absolute z-30 bg-base-200 border border-base-300/60 rounded-2xl shadow-glass py-1.5 w-48 text-sm animate-fade-in ${
+                isMine ? "right-0 top-8" : "left-0 top-8"
+              }`}
+            >
+              <button onClick={() => { setReplyingTo(msg); setMenuOpen(false); }}
+                className="flex items-center gap-3 w-full px-4 py-2 text-base-content hover:bg-base-300/50 transition-colors">
+                <ReplyIcon className="w-4 h-4" /> Reply
+              </button>
+              {msg.text && (
+                <button onClick={handleCopy}
+                  className="flex items-center gap-3 w-full px-4 py-2 text-base-content hover:bg-base-300/50 transition-colors">
+                  <CopyIcon className="w-4 h-4" /> Copy
+                </button>
+              )}
+              <button onClick={() => { starMessage(msg._id); setMenuOpen(false); }}
+                className="flex items-center gap-3 w-full px-4 py-2 text-base-content hover:bg-base-300/50 transition-colors">
+                <StarIcon className="w-4 h-4 text-warning" /> {isStarred ? "Unstar" : "Star"}
+              </button>
+              {isMine && msg.text && (
+                <button onClick={() => { setEditText(msg.text); setEditing(true); setMenuOpen(false); }}
+                  className="flex items-center gap-3 w-full px-4 py-2 text-base-content hover:bg-base-300/50 transition-colors">
+                  <PencilIcon className="w-4 h-4" /> Edit
+                </button>
+              )}
+              <button onClick={handleForward}
+                className="flex items-center gap-3 w-full px-4 py-2 text-base-content hover:bg-base-300/50 transition-colors">
+                <ForwardIcon className="w-4 h-4" /> Forward
+              </button>
+              <div className="h-px bg-base-300/60 mx-3 my-1" />
+              <button onClick={() => { deleteMessage(msg._id, false); setMenuOpen(false); }}
+                className="flex items-center gap-3 w-full px-4 py-2 text-error hover:bg-error/10 transition-colors">
+                <TrashIcon className="w-4 h-4" /> Delete for me
+              </button>
+              {isMine && (
+                <button onClick={() => { deleteMessage(msg._id, true); setMenuOpen(false); }}
+                  className="flex items-center gap-3 w-full px-4 py-2 text-error hover:bg-error/10 transition-colors">
+                  <TrashIcon className="w-4 h-4" /> Delete for everyone
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Reactions */}
+      {/* Reactions below the bubble */}
       <ReactionsBar msg={msg} />
     </div>
   );
 }
-
-export default MessageBubble;

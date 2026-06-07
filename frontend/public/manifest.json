@@ -1,0 +1,22 @@
+{
+  "name": "CatchUp — Modern Messaging",
+  "short_name": "CatchUp",
+  "description": "Real-time messaging platform combining the best of WhatsApp, Telegram, Discord and Slack",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#06b6d4",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/catchup-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["communication", "productivity", "social"],
+  "screenshots": [],
+  "lang": "en",
+  "dir": "ltr"
+}
