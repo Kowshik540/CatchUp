@@ -469,9 +469,11 @@ export const sendChannelMessage = async (req, res) => {
       imageUrl = up.secure_url;
     }
     if (docData?.base64) {
+      const safeName = docData.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const up = await cloudinary.uploader.upload(docData.base64, {
         resource_type: "raw",
-        public_id: `workspace-docs/${Date.now()}_${docData.name}`,
+        public_id: `workspace-docs/${Date.now()}_${safeName}`,
+        flags: "attachment",
       });
       documentData = { url: up.secure_url, name: docData.name, size: docData.size, mimeType: docData.mimeType };
     }

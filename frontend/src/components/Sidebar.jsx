@@ -6,8 +6,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import {
   MessageCircleIcon, UsersIcon, UserIcon, CircleIcon,
-  SettingsIcon, SunIcon, MoonIcon, LayoutDashboardIcon,
-  BotIcon, PencilIcon, SearchIcon,
+  SettingsIcon, SunIcon, MoonIcon, LayoutDashboardIcon, SearchIcon,
 } from "lucide-react";
 import { useChatStore } from "../store/useChatStore";
 import { useAuthStore } from "../store/useAuthStore";
@@ -26,9 +25,8 @@ const TABS = [
 
 export default function Sidebar({ onSelectConversation }) {
   const { activeTab, setActiveTab, pendingRequestsCount } = useChatStore();
-  const { authUser, logout } = useAuthStore();
+  const { authUser } = useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
-  const [showNewChat, setShowNewChat] = useState(false);
 
   return (
     <div className="flex flex-col h-full bg-base-100">
@@ -42,12 +40,7 @@ export default function Sidebar({ onSelectConversation }) {
           />
         </Link>
 
-        <div className="flex items-center gap-0.5">
-          {/* AI button */}
-          <Link to="/landing" className="btn-icon-sm" title="AI Assistant">
-            <BotIcon className="w-[18px] h-[18px]" />
-          </Link>
-
+        <div className="flex items-center gap-1">
           {/* Workspace */}
           <Link to="/workspaces" className="btn-icon-sm" title="Workspaces">
             <LayoutDashboardIcon className="w-[18px] h-[18px]" />

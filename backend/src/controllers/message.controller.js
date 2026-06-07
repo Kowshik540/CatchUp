@@ -18,6 +18,29 @@ async function areContacts(userAId, userBId) {
   return !!contact;
 }
 
+/**
+ * Upload a document to Cloudinary.
+ * Uses resource_type "raw" so any file type is accepted.
+ * The returned URL lets the browser open/download the file natively.
+ */
+async function uploadDocument(docData) {
+  // Sanitise the filename for use as a Cloudinary public_id
+  const safeName = docData.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const up = await cloudinary.uploader.upload(docData.base64, {
+    resource_type: "raw",
+    public_id: `docs/${Date.now()}_${safeName}`,
+    // "attachment" flag makes Cloudinary serve the file with
+    // Content-Disposition: attachment so browsers download it properly
+    flags: "attachment",
+  });
+  return {
+    url: up.secure_url,
+    name: docData.name,
+    size: docData.size,
+    mimeType: docData.mimeType,
+  };
+}
+
 function emitToGroup(groupMembers, event, data, excludeUserId) {
   groupMembers.forEach(({ userId }) => {
     if (userId.toString() === excludeUserId?.toString()) return;
@@ -107,11 +130,7 @@ export const sendMessage = async (req, res) => {
       imageUrl = up.secure_url;
     }
     if (docData?.base64) {
-      const up = await cloudinary.uploader.upload(docData.base64, {
-        resource_type: "raw",
-        public_id: `docs/${Date.now()}_${docData.name}`,
-      });
-      documentData = { url: up.secure_url, name: docData.name, size: docData.size, mimeType: docData.mimeType };
+      documentData = await uploadDocument(docData);
     }
 
     const receiverSocketId = getReceiverSocketId(receiverId);
@@ -493,11 +512,7 @@ export const sendGroupMessage = async (req, res) => {
       imageUrl = up.secure_url;
     }
     if (docData?.base64) {
-      const up = await cloudinary.uploader.upload(docData.base64, {
-        resource_type: "raw",
-        public_id: `docs/${Date.now()}_${docData.name}`,
-      });
-      documentData = { url: up.secure_url, name: docData.name, size: docData.size, mimeType: docData.mimeType };
+      documentData = await uploadDocument(docData);
     }
 
     const newMessage = await Message.create({
